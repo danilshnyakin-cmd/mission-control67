@@ -3,8 +3,13 @@ name: Mission Control
 on:
   push:
     branches: ["**"]
+
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
+
+  pull_request_target:
+    branches: [main]
+    types: [closed]
 
 permissions:
   contents: read
@@ -39,7 +44,7 @@ jobs:
   deploy:
     needs: verify
     if: >-
-      github.event_name == 'pull_request' &&
+      github.event_name == 'pull_request_target' &&
       github.event.action == 'closed' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'main' &&
