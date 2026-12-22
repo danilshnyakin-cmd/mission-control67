@@ -2,16 +2,12 @@ name: Mission Control
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
-    branches: [main]
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
-
-concurrency:
-  group: "pages-${{ github.ref }}"
-  cancel-in-progress: true
 
 jobs:
   verify:
@@ -19,15 +15,18 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
-      # Задача семинара: добавьте два шага проверки перед сборкой страницы.
+        with:
+          persist-credentials: false
 
       - name: Run unit tests
         run: make test
+
       - name: Validate mission data
         run: make check-data
 
       - name: Build Mission Control page
         run: make site report
+
       - name: Upload mission report
         uses: actions/upload-artifact@v4
         with:
@@ -39,11 +38,21 @@ jobs:
 
   deploy:
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.head.ref == 'release' ||
+       startsWith(github.event.pull_request.head.ref, 'release/'))
     runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -53,12 +62,30 @@ jobs:
         with:
           name: mission-report
           path: release
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+
       - name: Upload page
         uses: actions/upload-pages-artifact@v4
         with:
           path: release/site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+
+  tag:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Create and push tag
+        run: |
+          git tag "release-pr-${{ github.event.pull_request.number }}"
+          git push origin "refs/tags/release-pr-${{ github.event.pull_request.number }}"
