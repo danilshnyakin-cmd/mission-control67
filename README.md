@@ -21,3 +21,6 @@ artifacts/             отчёт и бинарник для GitHub Actions
 site/                  содержимое GitHub Pages
 .github/workflows/     CI и deploy
 ```
+
+
+Публикация сайта и создание тега выполняются после слияния релизной ветки в main.
